@@ -143,6 +143,8 @@ async function ensureRepo() {
 function shouldSkip(rel) {
   const base = path.basename(rel)
   if (base === '.gitignore') return false
+  // packs/_registry.json 是运行时角色包索引，不是以下划线开头的草稿。
+  if (rel === 'packs/_registry.json') return false
   if (base.startsWith('.')) return true
   if (base.startsWith('_')) return true
   if (/\.bak/i.test(base)) return true

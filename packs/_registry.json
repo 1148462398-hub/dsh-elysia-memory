@@ -1,11 +1,63 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-05",
+  "generatedAt": "2026-11-16",
   "note": "记忆包索引。这里只列 id 与 manifest 路径，真正的元信息以各包 manifest.json 为准；新增包 = 新建目录 + 加一行。",
   "packs": [
     {
       "id": "elysia",
       "manifest": "elysia/manifest.json"
+    },
+    {
+      "id": "kevin",
+      "manifest": "kevin/manifest.json"
+    },
+    {
+      "id": "aponia",
+      "manifest": "aponia/manifest.json"
+    },
+    {
+      "id": "eden",
+      "manifest": "eden/manifest.json"
+    },
+    {
+      "id": "vill-v",
+      "manifest": "vill-v/manifest.json"
+    },
+    {
+      "id": "kalpas",
+      "manifest": "kalpas/manifest.json"
+    },
+    {
+      "id": "su",
+      "manifest": "su/manifest.json"
+    },
+    {
+      "id": "sakura",
+      "manifest": "sakura/manifest.json"
+    },
+    {
+      "id": "kosma",
+      "manifest": "kosma/manifest.json"
+    },
+    {
+      "id": "mobius",
+      "manifest": "mobius/manifest.json"
+    },
+    {
+      "id": "griseo",
+      "manifest": "griseo/manifest.json"
+    },
+    {
+      "id": "hua",
+      "manifest": "hua/manifest.json"
+    },
+    {
+      "id": "pardofelis",
+      "manifest": "pardofelis/manifest.json"
+    },
+    {
+      "id": "mei",
+      "manifest": "mei/manifest.json"
     }
   ]
 }
