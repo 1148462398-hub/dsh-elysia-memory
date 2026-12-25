@@ -278,7 +278,9 @@ console.log('8) 气泡只出现在发起这轮对话的会话（A 窗口的口�
   const bAfter = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-BBB')
   check('B 自己说话之后就能拿到自己的', bAfter.body?.text === '这是 B 窗口说的话。', JSON.stringify(bAfter.body?.text))
   const aAfter = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-AAA')
-  check('但 A 仍然拿不到 B 的', !aAfter.body || !aAfter.body.text, JSON.stringify(aAfter.body))
+  check('A 仍然保留自己的气泡，B 的话没有覆盖 A', aAfter.body?.text === '这是 A 窗口说的话。', JSON.stringify(aAfter.body))
+  const active = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/active', 'POST', { 'x-dsh-memory': '1' }, { sessionId: 's-AAA' })
+  check('前端可上报当前会话', active.body?.activeSession === 's-AAA', JSON.stringify(active.body))
 }
 
 console.log('9) 气泡的名字与头像跟着人设走')

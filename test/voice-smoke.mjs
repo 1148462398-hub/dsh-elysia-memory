@@ -142,7 +142,7 @@ if (!alive) {
   const sp = createSpeaker({
     enabled: true,
     engineUrl: 'http://127.0.0.1:9880',
-    pythonPath: 'C:/Users/123/Documents/deepseek-harness/default-workspace/.quant-env/Scripts/python.exe',
+    pythonPath: 'D:/tts/GPT-SoVITS-v5-20261006nvidia50x0/runtime/python.exe',
     scriptPath: 'C:/Users/123/Documents/deepseek-harness/default-workspace/elysia_say.py',
     model: 'v5turbo',
     ref: 'R06'
