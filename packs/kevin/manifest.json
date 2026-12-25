@@ -1,0 +1,38 @@
+{
+  "id": "kevin",
+  "name": "凯文·卡斯兰娜",
+  "rank": 1,
+  "epitaph": "救世",
+  "version": "1.0.0",
+  "description": "逐火十三英桀第 1 位，刻印「救世」。前文明最强融合战士，卡斯兰娜始祖。台词、叙事与人设从本地剧情台词库提炼：755 句去重台词 + 89 段剧情叙事。",
+  "author": "1148462398-hub",
+  "license": "MIT",
+  "homepage": "https://github.com/1148462398-hub/dsh-shared-memory",
+  "size": {
+    "identity": 21022,
+    "persona": 2396
+  },
+  "sections": {
+    "identity": "identity.md",
+    "persona": "persona.md"
+  },
+  "source": {
+    "audio": "暂无（本包只有台词文本与人设；语音合成仍需爱莉希雅的音色模型）",
+    "text": "本地剧情台词库 1050 条，去重 755 句；另有 89 段剧情叙事（第九章，不是台词）",
+    "note": "统计只算本人台词，不含旁白与选项。第九章「剧情叙事」是这个人经历过的场面，不是他说过的话——引用时要分开。"
+  },
+  "warnings": [
+    "导入 identity 会覆盖现有自我记忆分区",
+    "导入 persona 会覆盖现有人设分区",
+    "其它八个分区（requirements / corrections / lessons / methods / requests / sessions / docs / methodbook）不受影响"
+  ],
+  "install": {
+    "sections": [
+      "identity",
+      "persona"
+    ],
+    "backup": true,
+    "removable": true,
+    "defaultEnabled": false
+  }
+}

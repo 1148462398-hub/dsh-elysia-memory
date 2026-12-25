@@ -184,6 +184,39 @@ console.log('【7】调校完整性自检')
   check('脚本目录不存在时参考音频判缺失', missingRef.missing.some((m) => m.includes('参考音频')))
 }
 
+/* ------------------------------------------------------------------ */
+/* 口播：不许念成样板（用户原话：「特别喜欢用工作做完了，这样够不够，你看行不行这种用词」） */
+/* ------------------------------------------------------------------ */
+console.log('') 
+console.log('口播句式：角度池 / 黑名单 / 防撞车')
+{
+  const { ANNOUNCE_ANGLES, ANNOUNCE_BANNED, pickAngle, hasBannedPhrase, buildAnnounceSystem } =
+    await import('../lib/announce.js')
+
+  check('角度池至少 8 条', ANNOUNCE_ANGLES.length >= 8, String(ANNOUNCE_ANGLES.length))
+  check('黑名单至少 8 条', ANNOUNCE_BANNED.length >= 8, String(ANNOUNCE_BANNED.length))
+  check('角度池里不含成句的模板（不能有句号结尾的完整句子）', ANNOUNCE_ANGLES.every((a) => !/[。！？]$/.test(a)))
+  check('黑名单里每条都能被 hasBannedPhrase 抓到', ANNOUNCE_BANNED.every((w) => hasBannedPhrase(`前半句${w}后半句`) === w))
+  check('干净的话不会被误判', hasBannedPhrase('插件的人设注入现在会按这轮的话挑一条了哦。') === '')
+  check('pickAngle 确定性', pickAngle(3) === pickAngle(3))
+  check('pickAngle 会换角度', ANNOUNCE_ANGLES[0] !== pickAngle(1), pickAngle(1))
+
+  const plain = buildAnnounceSystem(pickAngle(0), [])
+  check('提示词里没有硬编码的「工作做完了」示例', !/工作做完啦/.test(plain))
+  check('提示词把黑名单列全了', ANNOUNCE_BANNED.every((w) => plain.includes(w)), '缺少条目')
+  check('提示词给了字数区间', /\d+-\d+ 字/.test(plain))
+
+  const withAvoid = buildAnnounceSystem(pickAngle(2), ['上一轮念过的一句'])
+  check('传了 avoid 就会追加防撞车段', withAvoid.includes('上一轮念过的一句'))
+  check('avoid 为空时不出现防撞车段', !plain.includes('别撞车'))
+
+  const voiced = buildAnnounceSystem(pickAngle(0), [], { name: '凯文·卡斯兰娜', style: '平均句长 16.5 字。' })
+  check('传了 voice 就用角色名开头', voiced.startsWith('你是凯文·卡斯兰娜'))
+  check('传了 voice 就用角色语气', voiced.includes('平均句长 16.5 字。'))
+  const noVoice = buildAnnounceSystem(pickAngle(0), [])
+  check('没传 voice 时不写死爱莉希雅', !noVoice.includes('爱莉希雅'), '仍出现角色名')
+}
+
 console.log('')
 console.log(`${pass}/${total} ${pass === total ? '全部通过' : '有失败'}`)
 process.exit(pass === total ? 0 : 1)

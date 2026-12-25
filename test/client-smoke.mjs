@@ -65,10 +65,10 @@ const ctx = {
 }
 plugin.apply(ctx)
 
-assert.equal(calls.length, 6, `期望 6 次调用（3 inject + 3 register），实际 ${calls.length}`)
+assert.equal(calls.length, 8, `期望 8 次调用（4 inject + 4 register），实际 ${calls.length}`)
 assert.deepEqual(
   calls.filter((c) => c.kind === 'inject').map((c) => c.name),
-  ['main', 'sidebar.panellist', 'conversation.chat.turnTail']
+  ['main', 'sidebar.panellist', 'conversation.chat.turnTail', 'settings.section']
 )
 
 const main = calls.find((c) => c.kind === 'register' && c.props.name === 'main')
@@ -101,5 +101,11 @@ const bubble = calls.find((c) => c.kind === 'register' && c.props.name === 'conv
 assert.ok(bubble, '必须注册 conversation.chat.turnTail 槽位')
 assert.equal(bubble.props.id, 'dsh-elysia-memory-bubble')
 assert.equal(typeof bubble.component, 'function')
+
+  // 设置页：侧边栏里那一页「B 站待审」
+  const settings = calls.find((c) => c.kind === 'register' && c.props.name === 'settings.section')
+  assert.ok(settings, '必须注册 settings.section 槽位')
+  assert.equal(settings.props.id, 'dsh-elysia-memory-bili', '设置页 id 不能复用系统那几页')
+  assert.equal(typeof settings.component, 'function')
 
 console.log('client-smoke: 全部通过（模块契约 + 槽位注册 + 组件渲染）')

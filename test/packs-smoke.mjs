@@ -44,10 +44,56 @@ await store.init()
 const packIdentity = norm(readFileSync(path.join(packsDir(), 'elysia', 'identity.md'), 'utf8'))
 const packPersona = norm(readFileSync(path.join(packsDir(), 'elysia', 'persona.md'), 'utf8'))
 
-console.log('1) list：能看到 elysia')
+console.log('1) list：能看到 elysia 与十三英桀')
 {
   const packs = listPacks()
-  check('packs/ 扫到 1 个包', packs.length === 1, String(packs.length))
+  check('packs/ 扫到 14 个包', packs.length === 14, String(packs.length))
+  const ids = packs.map((p) => p.id)
+  check(
+    '13 位英桀 + 芽衣都在',
+    ['kevin', 'aponia', 'eden', 'vill-v', 'kalpas', 'su', 'sakura', 'kosma', 'mobius', 'griseo', 'hua', 'pardofelis', 'mei'].every((id) => ids.includes(id)),
+    ids.join(',')
+  )
+  check('elysia 排在第一个', packs[0]?.id === 'elysia', packs[0]?.id)
+  check('每个包都有 identity 与 persona', packs.every((p) => p.sections.identity.exists && p.sections.persona.exists))
+  // elysia 那份是手写的九章版，台词放在「八、无配音台词」，不按这套生成格式走
+  const missing = packs
+    .filter((p) => p.id !== 'elysia')
+    .filter((p) => {
+      const text = readFileSync(path.join(packsDir(), p.id, p.sections.identity.file), 'utf8')
+      return !text.includes('## 八、台词全录')
+    })
+  check('新生成的包都有台词全录章', missing.length === 0, missing.map((p) => p.id).join(','))
+  const noPersona = packs.filter((p) => p.sections.persona.chars < 1900)
+  check('每个包的人设都不少于 1900 字（2026-11-17 扩写后）', noPersona.length === 0, noPersona.map((p) => p.id).join(','))
+
+  /* 2026-11-17：用户说「人设字数都没爱莉希雅的详细」——补了四段，这是一条防退化断言 */
+  const PERSONA_SECTIONS = ['# 你是谁', '# 三层结构', '# 日常对话样本', '# 你怎么说话', '# 反例对照', '# 每轮末尾强制拉回']
+  const thinPersona = packs
+    .filter((p) => p.id !== 'elysia')
+    .filter((p) => {
+      const text = readFileSync(path.join(packsDir(), p.id, p.sections.persona.file), 'utf8')
+      return PERSONA_SECTIONS.some((h) => !text.includes(h))
+    })
+  check('人设都带三层结构 / 对话样本 / 反例对照 / 末尾拉回', thinPersona.length === 0, thinPersona.map((p) => p.id).join(','))
+
+  /* 2026-11-17：非台词文本要能作为记忆，但必须和台词分开——标题不带「台词」二字 */
+  const noNarr = packs
+    .filter((p) => p.id !== 'elysia')
+    .filter((p) => {
+      const text = readFileSync(path.join(packsDir(), p.id, p.sections.identity.file), 'utf8')
+      return !/## 九、剧情叙事（\d+ 段，不是台词）/.test(text)
+    })
+  check('新生成的包都有剧情叙事章', noNarr.length === 0, noNarr.map((p) => p.id).join(','))
+
+  const thinNarr = packs
+    .filter((p) => p.id !== 'elysia')
+    .filter((p) => {
+      const text = readFileSync(path.join(packsDir(), p.id, p.sections.identity.file), 'utf8')
+      const m = /## 九、剧情叙事（(\d+) 段/.exec(text)
+      return !m || Number(m[1]) < 10
+    })
+  check('剧情叙事每包至少 10 段', thinNarr.length === 0, thinNarr.map((p) => p.id).join(','))
   const ely = packs[0]
   check('id 是 elysia', ely?.id === 'elysia')
   check('manifest 版本可读', ely?.version === '1.0.0', ely?.version)
@@ -129,6 +175,14 @@ console.log('5) status：显示已安装（按 hash 判断）')
   check('记录了安装时间', Boolean(ely?.record?.installedAt))
   check('记录里带备份目录', Boolean(ely?.record?.backupDir))
   check('installed 列表含 elysia', st.installed.includes('elysia'))
+  /* 位次要透传到前端，否则侧边栏排不出「第 N 位 · 刻印」 */
+  const ranks = st.packs.filter((p) => p.rank > 0).map((p) => p.rank).sort((a, b) => a - b)
+  check('status 带位次（1..13 齐全）', ranks.join(',') === '1,2,3,4,5,6,7,8,9,10,11,12,13', ranks.join(','))
+  check('status 带刻印', st.packs.find((p) => p.id === 'elysia')?.epitaph === '真我', st.packs.find((p) => p.id === 'elysia')?.epitaph)
+  check('芽衣没有位次', st.packs.find((p) => p.id === 'mei')?.rank === 0)
+  const kevin = st.packs.find((p) => p.id === 'kevin')
+  check('凯文是第 1 位 · 救世', kevin?.rank === 1 && kevin?.epitaph === '救世', JSON.stringify([kevin?.rank, kevin?.epitaph]))
+  check('preview 也带位次', (await previewPack('kevin')).rank === 1, String((await previewPack('kevin')).rank))
 }
 
 console.log('6) 冲突检测：用户自写内容会被识别为「将覆盖」')

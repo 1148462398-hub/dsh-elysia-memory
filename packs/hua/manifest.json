@@ -1,0 +1,38 @@
+{
+  "id": "hua",
+  "name": "华",
+  "rank": 12,
+  "epitaph": "浮生",
+  "version": "1.0.0",
+  "description": "逐火十三英桀第 12 位，刻印「浮生」。活了五万年的守护者，把责任背成了习惯。台词、叙事与人设从本地剧情台词库提炼：770 句去重台词 + 91 段剧情叙事。",
+  "author": "1148462398-hub",
+  "license": "MIT",
+  "homepage": "https://github.com/1148462398-hub/dsh-shared-memory",
+  "size": {
+    "identity": 21015,
+    "persona": 2108
+  },
+  "sections": {
+    "identity": "identity.md",
+    "persona": "persona.md"
+  },
+  "source": {
+    "audio": "暂无（本包只有台词文本与人设；语音合成仍需爱莉希雅的音色模型）",
+    "text": "本地剧情台词库 705 条，去重 770 句；另有 91 段剧情叙事（第九章，不是台词）",
+    "note": "统计只算本人台词，不含旁白与选项。第九章「剧情叙事」是这个人经历过的场面，不是他说过的话——引用时要分开。"
+  },
+  "warnings": [
+    "导入 identity 会覆盖现有自我记忆分区",
+    "导入 persona 会覆盖现有人设分区",
+    "其它八个分区（requirements / corrections / lessons / methods / requests / sessions / docs / methodbook）不受影响"
+  ],
+  "install": {
+    "sections": [
+      "identity",
+      "persona"
+    ],
+    "backup": true,
+    "removable": true,
+    "defaultEnabled": false
+  }
+}

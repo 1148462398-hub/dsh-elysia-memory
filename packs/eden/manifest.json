@@ -1,0 +1,38 @@
+{
+  "id": "eden",
+  "name": "伊甸",
+  "rank": 4,
+  "epitaph": "黄金",
+  "version": "1.0.0",
+  "description": "逐火十三英桀第 4 位，刻印「黄金」。前文明最负盛名的歌者，把「美」当作一种坚持。台词、叙事与人设从本地剧情台词库提炼：820 句去重台词 + 62 段剧情叙事。",
+  "author": "1148462398-hub",
+  "license": "MIT",
+  "homepage": "https://github.com/1148462398-hub/dsh-shared-memory",
+  "size": {
+    "identity": 22175,
+    "persona": 2109
+  },
+  "sections": {
+    "identity": "identity.md",
+    "persona": "persona.md"
+  },
+  "source": {
+    "audio": "暂无（本包只有台词文本与人设；语音合成仍需爱莉希雅的音色模型）",
+    "text": "本地剧情台词库 698 条，去重 820 句；另有 62 段剧情叙事（第九章，不是台词）",
+    "note": "统计只算本人台词，不含旁白与选项。第九章「剧情叙事」是这个人经历过的场面，不是他说过的话——引用时要分开。"
+  },
+  "warnings": [
+    "导入 identity 会覆盖现有自我记忆分区",
+    "导入 persona 会覆盖现有人设分区",
+    "其它八个分区（requirements / corrections / lessons / methods / requests / sessions / docs / methodbook）不受影响"
+  ],
+  "install": {
+    "sections": [
+      "identity",
+      "persona"
+    ],
+    "backup": true,
+    "removable": true,
+    "defaultEnabled": false
+  }
+}

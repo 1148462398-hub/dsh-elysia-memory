@@ -65,8 +65,8 @@ function makeHost() {
   return { ctx, listeners, tools, server }
 }
 
-/** 假的 req/res，够 webui 的 sendJson 用 */
-function callRoute(handler, url, method = 'GET', headers = {}) {
+/** 假的 req/res，够 webui 的 sendJson 用。body 传对象就按 JSON 发出去 */
+function callRoute(handler, url, method = 'GET', headers = {}, body = null) {
   return new Promise((resolve, reject) => {
     const chunks = []
     const res = {
@@ -86,9 +86,31 @@ function callRoute(handler, url, method = 'GET', headers = {}) {
       on() {},
       once() {}
     }
-    const req = { method, url, headers, on() {}, once() {} }
+    const reqListeners = new Map()
+    const req = {
+      method,
+      url,
+      headers: { 'content-type': 'application/json', ...headers },
+      on(event, fn) {
+        const list = reqListeners.get(event) ?? []
+        list.push(fn)
+        reqListeners.set(event, list)
+      },
+      once(event, fn) {
+        this.on(event, fn)
+      },
+      destroy() {}
+    }
     try {
       handler(req, res)
+      /* webui 的 readBody 是靠事件流读的，这里把 body 补发一次 */
+      if (body !== null) {
+        const payload = Buffer.from(JSON.stringify(body), 'utf8')
+        setImmediate(() => {
+          for (const fn of reqListeners.get('data') ?? []) fn(payload)
+          for (const fn of reqListeners.get('end') ?? []) fn()
+        })
+      }
     } catch (e) {
       reject(e)
     }
@@ -98,10 +120,10 @@ function callRoute(handler, url, method = 'GET', headers = {}) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** 注册后的工具对象：DSH 侧统一叫 execute，源码里叫 run，两种都兼容 */
-function callTool(tool, args) {
+function callTool(tool, args, exec) {
   const fn = tool.execute ?? tool.run
   if (typeof fn !== 'function') throw new Error('工具既没有 execute 也没有 run：' + Object.keys(tool))
-  return fn.call(tool, args)
+  return fn.call(tool, args, exec)
 }
 
 async function mount(config) {
@@ -234,6 +256,124 @@ console.log('7) DNS rebinding：Host 不是回环名/IP 的一律拒（恶意域
   const localhost = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice', 'GET', { host: 'localhost:7692' })
   check('localhost 也放行', localhost.status === 200, `status=${localhost.status}`)
 }
+console.log('8) 气泡只出现在发起这轮对话的会话（A 窗口的口播不能跑到 B 窗口）')
+{
+  /* 用户原话：「总结口播会在所有会话窗口出现，按道理应该只能在当前会话窗口出现」 */
+  const host = await mount({ voice: { enabled: false } })
+  const voiceTool = host.tools.get('memory_file_voice')
+  const execA = { agent: { session: { id: 's-AAA' } } }
+
+  await callTool(voiceTool, { action: 'announce', text: '这是 A 窗口说的话。' }, execA)
+
+  const a = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-AAA')
+  check('A 窗口能拿到自己的气泡', a.body?.text === '这是 A 窗口说的话。', JSON.stringify(a.body?.text))
+
+  const bWin = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-BBB')
+  check('B 窗口拿不到 A 的气泡（服务端就拦住）', !bWin.body || !bWin.body.text, JSON.stringify(bWin.body))
+
+  const all = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest')
+  check('不带 session 的旧请求仍返回（兼容，但带 sessionId 供前端比对）', all.body?.sessionId === 's-AAA', JSON.stringify(all.body?.sessionId))
+
+  await callTool(voiceTool, { action: 'announce', text: '这是 B 窗口说的话。' }, { agent: { session: { id: 's-BBB' } } })
+  const bAfter = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-BBB')
+  check('B 自己说话之后就能拿到自己的', bAfter.body?.text === '这是 B 窗口说的话。', JSON.stringify(bAfter.body?.text))
+  const aAfter = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-AAA')
+  check('但 A 仍然拿不到 B 的', !aAfter.body || !aAfter.body.text, JSON.stringify(aAfter.body))
+}
+
+console.log('9) 气泡的名字与头像跟着人设走')
+{
+  /* 用户原话：「聊天气泡名称也随人设改变，如果能自己去网上找对应头像更好」 */
+  const host = await mount({ voice: { enabled: false } })
+  const voiceTool = host.tools.get('memory_file_voice')
+  await callTool(voiceTool, { action: 'announce', text: '随便说一句。' }, { agent: { session: { id: 's-N1' } } })
+
+  const one = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-N1')
+  check('气泡带 name（不是写死爱莉希雅）', typeof one.body?.name === 'string' && one.body.name.length > 0, JSON.stringify(one.body?.name))
+  check('气泡带 role 字段（空串也算有，前端据此拼头像 URL）', typeof one.body?.role === 'string', typeof one.body?.role)
+
+  // 头像路由返回的是图片二进制、不是 JSON，所以直接验解析函数
+  const { avatarOf } = await import('../lib/voices.js')
+  const av = avatarOf('mei')
+  check('avatarOf 能给出头像绝对路径', typeof av === 'string' && av.length > 0, String(av))
+  const avNone = avatarOf('nosuchrole')
+  check('不存在的 role 退回兜底头像（不返回空串）', typeof avNone === 'string' && avNone.length > 0, String(avNone))
+}
+
+console.log('10) 装谁的记忆包，气泡就是谁的名字与嗓子（真的走一遍装包）')
+{
+  /* 用户原话：「聊天气泡名称也随人设改变」+
+     「装谁的人设就用谁的语音」。这条把两件事一起验：装包 → 名字换、role 换。 */
+  const host = await mount({ voice: { enabled: false } })
+  const voiceTool = host.tools.get('memory_file_voice')
+  const packTool = host.tools.get('memory_file_pack')
+
+  const before = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-R1')
+  check('没装包时名字是爱莉希雅', !before.body || before.body.name === '爱莉希雅' || before.body.name === undefined, JSON.stringify(before.body?.name))
+
+  check('注册了 memory_file_pack 工具', Boolean(packTool))
+  await callTool(packTool, { action: 'install', id: 'kevin', confirm: true })
+
+  const st = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/packs')
+  const kevin = (st.body?.packs ?? []).find((p) => p.id === 'kevin')
+  check('凯文包装上了', Boolean(kevin && kevin.installed), JSON.stringify(kevin?.installed))
+
+  await callTool(voiceTool, { action: 'announce', text: '嗯。这样就可以了。' }, { agent: { session: { id: 's-R1' } } })
+  const after = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-R1')
+  check('气泡名字换成凯文', after.body?.name === '凯文·卡斯兰娜', JSON.stringify(after.body?.name))
+  check('气泡 role 换成 kevin', after.body?.role === 'kevin', JSON.stringify(after.body?.role))
+
+  const voices = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/roles')
+  const kevinVoice = (voices.body?.voices ?? []).find((v) => v.id === 'kevin')
+  check('/api/voice/roles 列出了凯文', Boolean(kevinVoice), JSON.stringify(voices.body?.total))
+  check('凯文的嗓子可用（权重与参考音频都在）', kevinVoice?.usable === true, JSON.stringify(kevinVoice?.reason || ''))
+}
+
+console.log('11) 手动指定嗓子后，气泡名字也跟着换')
+{
+  const host = await mount({ voice: { enabled: false } })
+  const voiceTool = host.tools.get('memory_file_voice')
+
+  const bad = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/role', 'POST', { 'x-dsh-memory': '1' }, { role: 'nosuchrole' })
+  check('指定不存在的角色会报错，不会静默生效', Boolean(bad.body?.roleError), JSON.stringify(bad.body?.roleError))
+
+  const good = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/role', 'POST', { 'x-dsh-memory': '1' }, { role: 'mei' })
+  check('指定 mei 成功后 roleNow 是 mei', good.body?.roleNow === 'mei', JSON.stringify(good.body?.roleNow ?? good.body?.roleError))
+
+  await callTool(voiceTool, { action: 'announce', text: '嗯。我在这里。' }, { agent: { session: { id: 's-R2' } } })
+  const one = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-R2')
+  check('气泡名字是雷电芽衣', one.body?.name === '雷电芽衣', JSON.stringify(one.body?.name))
+  check('气泡 role 是 mei', one.body?.role === 'mei', JSON.stringify(one.body?.role))
+}
+
+console.log('12) 换人设 = 换嗓子：装包会把手动指定的角色清掉')
+{
+  /* 用户实测报告：「音色没跟随记忆包切换，只是侧边栏界面上不是」。
+     根因是语音页点过某个角色后写进 state.json 的 voiceRole 会一直压住跟包走，
+     装了新的人设也不换。这条盯着那个回归。 */
+  const host = await mount({ voice: { enabled: false } })
+  const voiceTool = host.tools.get('memory_file_voice')
+  const packTool = host.tools.get('memory_file_pack')
+
+  const locked = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/role', 'POST', { 'x-dsh-memory': '1' }, { role: 'sakura' })
+  check('先手动钉一个嗓子 sakura', locked.body?.role === 'sakura', JSON.stringify(locked.body?.role ?? locked.body?.roleError))
+
+  const st0 = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice')
+  check('/api/voice 带 installedRole 字段', Object.prototype.hasOwnProperty.call(st0.body ?? {}, 'installedRole'), JSON.stringify(Object.keys(st0.body ?? {}).slice(0, 6)))
+
+  await callTool(packTool, { action: 'install', id: 'mei', confirm: true })
+
+  const st1 = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice')
+  check('装完包手动值被清空（role 变空串）', st1.body?.role === '', JSON.stringify(st1.body?.role))
+  check('roleNow 跟着记忆包变成 mei', st1.body?.roleNow === 'mei', JSON.stringify(st1.body?.roleNow))
+  check('installedRole 也是 mei', st1.body?.installedRole === 'mei', JSON.stringify(st1.body?.installedRole))
+
+  await callTool(voiceTool, { action: 'announce', text: '嗯，我在这里。' }, { agent: { session: { id: 's-R3' } } })
+  const after = await callRoute(host.server.handler, MEMORY_PAGE_PREFIX + '/api/voice/latest?session=s-R3')
+  check('气泡名字跟着换成雷电芽衣', after.body?.name === '雷电芽衣', JSON.stringify(after.body?.name))
+  check('气泡 role 是 mei', after.body?.role === 'mei', JSON.stringify(after.body?.role))
+}
+
 await fsp.rm(root, { recursive: true, force: true }).catch(() => {})
 
 console.log('')

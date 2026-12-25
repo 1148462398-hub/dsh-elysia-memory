@@ -87,3 +87,10 @@ for await (const c of r) console.log(c)         // 必须能看到 next() 透传
 - `test/packs-smoke.mjs` 全在临时目录跑，随时可跑。
 - `test/real-overwrite-reversibility.mjs` **会写真实 MEMORY.md**，所以用 `DSH_ALLOW_REAL_MEMORY_TEST=1` 门禁；
   它在 `finally` 里一定会把原文双写还原，但跑完仍建议手工核一次两侧 hash。
+- `test/role-smoke.mjs` 验「嗓子跟着记忆包走」的优先级（调用方 > 手填 > `cfg.resolveRole` 钩子），
+  `test/bubble-smoke.mjs` 第 10/11 段会真装一次 kevin 包再换嗓子，验气泡名字跟着换。
+  这两处共用同一个真相源：`installedRole()` 读 `<记忆目录>/.packs-state.json`，**不要**从人设正文推包 id
+  （正文只有中文名「你是凯文·卡斯兰娜」，合成脚本要的是 `kevin`）。
+- 语音清单 `voices/voice_roles.json` 里，**参考音频写相对路径、权重写绝对路径**；
+  `lib/voices.js` 的 `usableOf()` 按「插件根 → 清单目录 → 引擎根」三个基准依次试，
+  `elysia_say.py` 的 `resolve_ref()` 也是同样的顺序。改路径规则时两边必须一起改。

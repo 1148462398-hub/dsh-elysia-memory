@@ -1,0 +1,38 @@
+{
+  "id": "kosma",
+  "name": "科斯魔",
+  "rank": 9,
+  "epitaph": "旭光",
+  "version": "1.0.0",
+  "description": "逐火十三英桀第 9 位，刻印「旭光」。话很少的少年，怪物一样的力量，孩子一样的心。台词、叙事与人设从本地剧情台词库提炼：347 句去重台词 + 47 段剧情叙事。",
+  "author": "1148462398-hub",
+  "license": "MIT",
+  "homepage": "https://github.com/1148462398-hub/dsh-shared-memory",
+  "size": {
+    "identity": 10330,
+    "persona": 1981
+  },
+  "sections": {
+    "identity": "identity.md",
+    "persona": "persona.md"
+  },
+  "source": {
+    "audio": "暂无（本包只有台词文本与人设；语音合成仍需爱莉希雅的音色模型）",
+    "text": "本地剧情台词库 434 条，去重 347 句；另有 47 段剧情叙事（第九章，不是台词）",
+    "note": "统计只算本人台词，不含旁白与选项。第九章「剧情叙事」是这个人经历过的场面，不是他说过的话——引用时要分开。"
+  },
+  "warnings": [
+    "导入 identity 会覆盖现有自我记忆分区",
+    "导入 persona 会覆盖现有人设分区",
+    "其它八个分区（requirements / corrections / lessons / methods / requests / sessions / docs / methodbook）不受影响"
+  ],
+  "install": {
+    "sections": [
+      "identity",
+      "persona"
+    ],
+    "backup": true,
+    "removable": true,
+    "defaultEnabled": false
+  }
+}
